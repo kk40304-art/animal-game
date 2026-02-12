@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>動物配對</title>
+  <style>
+    :root{
+      --bg:#ffe66b;
+      --ink:#111;
+      --card:#ffffff;
+      --soft:rgba(255,255,255,.35);
+      --border:rgba(0,0,0,.18);
+      --shadow:0 12px 26px rgba(0,0,0,.10);
+      --r:18px;
+      --gap:16px;
+    }
+
+    body{
+      margin:0;
+      background:var(--bg);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans TC", sans-serif;
+      color:var(--ink);
+    }
+
+    .wrap{
+      max-width:1100px;
+      margin: 22px auto 34px;
+      padding: 0 18px;
+    }
+
+    /* 標題：三行 */
+    .title{
+      text-align:center;
+      line-height:1.05;
+      margin: 6px 0 18px;
+      user-select:none;
+    }
+    .title .hz{ font-size:64px; font-weight:900; letter-spacing:3px; }
+    .title .py{ font-size:28px; font-weight:800; margin-top:6px; opacity:.9; }
+    .title .en{ font-size:22px; font-weight:800; margin-top:4px; opacity:.85; }
+
+    .layout{
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap: 22px;
+      align-items:start;
+    }
+    @media (max-width: 900px){
+      .layout{ grid-template-columns: 1fr; }
+      .title .hz{ font-size:52px; }
+    }
+
+    .panel{
+      background: var(--soft);
+      border:1px solid rgba(0,0,0,.10);
+      border-radius: var(--r);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(2px);
+    }
+
+    .toolbar{
+      display:flex;
+      gap:10px;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      margin-bottom: 10px;
+    }
+    .btn{
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.9);
+      border-radius: 14px;
+      padding: 10px 12px;
+      cursor:pointer;
+      font-weight:900;
+      font-size:14px;
+    }
+    .btn:active{ transform: translateY(1px); }
+
+    .hint{
+      font-size:12px;
+      font-weight:800;
+      opacity:.85;
+      line-height:1.4;
+      margin: 6px 0 10px;
+    }
+
+    /* 左邊：名字卡 */
+    .nameBank{
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+    .nameCard{
+      background: var(--card);
+      border:1px solid rgba(0,0,0,.12);
+      border-radius: 16px;
+      padding: 12px 12px;
+      cursor: grab;
+      user-select:none;
+      box-shadow: 0 10px 18px rgba(0,0,0,.08);
+    }
+    .nameCard:active{ cursor: grabbing; }
+    .nameCard .hz{
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: 1px;
+    }
+    .nameCard .py{
+      margin-top: 6px;
+      font-size: 18px;
+      font-weight: 800;
+      opacity: .9;
+    }
+
+    /* 右邊：圖片框（放名字卡） */
+    .targets{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(260px, 1fr));
+      gap: var(--gap);
+    }
+    @media (max-width: 980px){
+      .targets{ grid-template-columns: 1fr; }
+    }
+
+    .dropBox{
+      background: rgba(255,255,255,.92);
+      border: 2px dashed rgba(0,0,0,.22);
+      border-radius: 20px;
+      padding: 14px;
+      min-height: 210px;
+      transition: .12s ease;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+    .dropBox.dragover{
+      transform: translateY(-2px);
+      border-color: rgba(40,120,255,.55);
+      background: rgba(255,255,255,.98);
+    }
+    .dropBox.ok{
+      border-style: solid;
+      border-color: rgba(60,170,90,.7);
+      background: rgba(245,255,246,.98);
+    }
+    .dropBox.bad{
+      border-style: solid;
+      border-color: rgba(255,90,90,.75);
+      background: rgba(255,245,245,.98);
+    }
+
+    .avatar{
+      display:flex;
+      justify-content:center;
+    }
+    .avatar img{
+      width: 150px;
+      height: 150px;
+      object-fit: contain;
+      border-radius: 18px;
+      background: #fff;
+      border: 1px solid rgba(0,0,0,.10);
+    }
+
+    .slot{
+      display:flex;
+      justify-content:center;
+      min-height: 68px;
+      align-items:center;
+    }
+    .slot .placeholder{
+      font-size: 12px;
+      font-weight: 900;
+      opacity: .75;
+    }
+
+    /* 放進去後顯示的小牌（不可拖） */
+    .placedTag{
+      background: rgba(255,255,255,.75);
+      border: 1px solid rgba(0,0,0,.12);
+      border-radius: 16px;
+      padding: 10px 12px;
+      text-align:center;
+      min-width: 160px;
+    }
+    .placedTag .hz{ font-size: 26px; font-weight: 900; line-height:1.05; }
+    .placedTag .py{ font-size: 16px; font-weight: 800; opacity:.9; margin-top:6px; }
+
+    .status{
+      margin-top: 10px;
+      font-weight: 900;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">
+      <div class="hz">動物配對</div>
+      <div class="py">dòngwù pèiduì</div>
+      <div class="en">Animal Matching</div>
+    </div>
+
+    <div class="layout">
+      <!-- 左：名字卡 -->
+      <div class="panel">
+        <div class="toolbar">
+          <button class="btn" id="shuffleBtn">重新洗牌</button>
+          <button class="btn" id="resetBtn">全部重來</button>
+        </div>
+        <div class="hint">
+          把「名字卡」拖到右邊正確的動物圖片框。<br/>
+          ✅ 正確：先播放真實動物聲音（wav）→ 播完用 TTS 念動物中文名字。
+        </div>
+        <div class="nameBank" id="nameBank"></div>
+        <div class="status" id="leftStatus"></div>
+      </div>
+
+      <!-- 右：動物圖片框 -->
+      <div class="panel">
+        <div class="targets" id="targets"></div>
+        <div class="status" id="status"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * 你這些檔案要跟 html 放同一資料夾：
+ * 圖片：狗.png / 猴子.png / 老虎.png / 貓.png / 雞.png
+ * 聲音：狗.wav / 猴子.wav / 老虎.wav / 貓.wav / 雞.wav
+ */
+const DATA = [
+  { id:"dog",    hanzi:"狗",   pinyin:"gǒu",   img:"狗.png",   sound:"狗.wav" },
+  { id:"monkey", hanzi:"猴子", pinyin:"hóuzi", img:"猴子.png", sound:"猴子.wav" },
+  { id:"tiger",  hanzi:"老虎", pinyin:"lǎohǔ", img:"老虎.png", sound:"老虎.wav" },
+  { id:"cat",    hanzi:"貓",   pinyin:"māo",   img:"貓.png",   sound:"貓.wav" },
+  { id:"chicken",hanzi:"雞",   pinyin:"jī",    img:"雞.png",   sound:"雞.wav" },
+];
+
+const state = {
+  placed: new Map(), // targetId -> draggedId
+  audio: new Map(),  // id -> HTMLAudioElement
+};
+
+const nameBankEl = document.getElementById("nameBank");
+const targetsEl  = document.getElementById("targets");
+const statusEl   = document.getElementById("status");
+const leftStatusEl = document.getElementById("leftStatus");
+
+document.getElementById("shuffleBtn").addEventListener("click", () => {
+  stopAllAudio();
+  stopTTS();
+  renderAll(true);
+});
+document.getElementById("resetBtn").addEventListener("click", () => {
+  stopAllAudio();
+  stopTTS();
+  state.placed.clear();
+  renderAll(false);
+});
+
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+/* --------- Audio preload --------- */
+function preloadAudio(){
+  DATA.forEach(a=>{
+    const au = new Audio(a.sound);
+    au.preload = "auto";
+    state.audio.set(a.id, au);
+  });
+}
+
+function stopAllAudio(){
+  for (const au of state.audio.values()){
+    try { au.pause(); au.currentTime = 0; } catch {}
+  }
+}
+
+/* --------- TTS --------- */
+function stopTTS(){
+  try { speechSynthesis.cancel(); } catch {}
+}
+
+function speakChinese(text){
+  if (!("speechSynthesis" in window)) return;
+  stopTTS();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-TW";
+  u.rate = 0.95;
+  u.pitch = 1.08;
+  speechSynthesis.speak(u);
+}
+
+/**
+ * ✅ 成功流程：
+ * 1) 播放真實動物聲音（wav）
+ * 2) 音檔播放完 → TTS 念中文動物名
+ */
+async function playSoundThenSpeak(animal){
+  stopTTS(); // 先清掉前一個 TTS
+  stopAllAudio(); // 避免同時多個聲音疊起來
+
+  const au = state.audio.get(animal.id);
+  if (!au){
+    speakChinese(animal.hanzi);
+    return;
+  }
+
+  // 播完再念名字
+  au.onended = () => {
+    speakChinese(animal.hanzi);
+  };
+
+  try {
+    await au.play();
+  } catch (e) {
+    // 有些瀏覽器如果不讓 autoplay，拖曳通常算使用者互動，還是可能被擋
+    // 被擋就直接用 TTS 代替
+    speakChinese(animal.hanzi);
+  }
+}
+
+/* --------- Render --------- */
+function renderAll(doShuffle){
+  const list = doShuffle ? shuffle(DATA) : DATA;
+
+  // 左：名字卡（沒放過的）
+  nameBankEl.innerHTML = "";
+  list.forEach(a=>{
+    const alreadyUsed = [...state.placed.values()].includes(a.id);
+    if (!alreadyUsed) nameBankEl.appendChild(makeNameCard(a));
+  });
+
+  // 右：圖片框（打亂順序更像遊戲）
+  targetsEl.innerHTML = "";
+  const targets = shuffle(DATA);
+  targets.forEach(t=>{
+    targetsEl.appendChild(makeDropBox(t));
+  });
+
+  updateStatus();
+}
+
+function makeNameCard(animal){
+  const el = document.createElement("div");
+  el.className = "nameCard";
+  el.draggable = true;
+  el.dataset.id = animal.id;
+  el.innerHTML = `
+    <div class="hz">${animal.hanzi}</div>
+    <div class="py">${animal.pinyin}</div>
+  `;
+  el.addEventListener("dragstart", (e)=>{
+    e.dataTransfer.setData("text/plain", animal.id);
+    e.dataTransfer.effectAllowed = "move";
+  });
+  return el;
+}
+
+function makeDropBox(target){
+  const box = document.createElement("div");
+  box.className = "dropBox";
+  box.dataset.targetId = target.id;
+
+  const placedId = state.placed.get(target.id);
+
+  box.innerHTML = `
+    <div class="avatar"><img src="${target.img}" alt="${target.hanzi}"></div>
+    <div class="slot">
+      ${placedId ? "" : `<div class="placeholder">把名字卡拖到這裡</div>`}
+    </div>
+  `;
+
+  if (placedId){
+    const placedAnimal = DATA.find(x=>x.id===placedId);
+    box.classList.add("ok");
+    const slot = box.querySelector(".slot");
+    slot.innerHTML = "";
+    slot.appendChild(makePlacedTag(placedAnimal));
+  }
+
+  box.addEventListener("dragover", (e)=>{
+    e.preventDefault();
+    box.classList.add("dragover");
+  });
+  box.addEventListener("dragleave", ()=>{
+    box.classList.remove("dragover");
+  });
+
+  box.addEventListener("drop", async (e)=>{
+    e.preventDefault();
+    box.classList.remove("dragover");
+
+    const draggedId = e.dataTransfer.getData("text/plain");
+    if (!draggedId) return;
+
+    // 這個框已經放過
+    if (state.placed.has(target.id)){
+      flash(box, "bad");
+      setStatus(`這個框框已經放過了。`);
+      return;
+    }
+
+    // 這張名字卡已經被放到別的框
+    if ([...state.placed.values()].includes(draggedId)){
+      setStatus("這張名字卡已經放過了。");
+      return;
+    }
+
+    const draggedAnimal = DATA.find(x=>x.id===draggedId);
+    const correct = (draggedId === target.id);
+
+    if (correct){
+      state.placed.set(target.id, draggedId);
+      box.classList.add("ok");
+
+      // 更新框內顯示
+      const slot = box.querySelector(".slot");
+      slot.innerHTML = "";
+      slot.appendChild(makePlacedTag(draggedAnimal));
+
+      // ✅ 先真實音效 → 再 TTS 念中文名
+      await playSoundThenSpeak(draggedAnimal);
+
+      setStatus(`✅ 正確：${draggedAnimal.hanzi}`);
+      renderAll(false);
+    } else {
+      flash(box, "bad");
+      setStatus(`❌ 不對：那張是「${draggedAnimal.hanzi}」`);
+      speakChinese("不對喔");
+    }
+  });
+
+  return box;
+}
+
+function makePlacedTag(animal){
+  const tag = document.createElement("div");
+  tag.className = "placedTag";
+  tag.innerHTML = `
+    <div class="hz">${animal.hanzi}</div>
+    <div class="py">${animal.pinyin}</div>
+  `;
+  return tag;
+}
+
+function flash(el, cls){
+  el.classList.add(cls);
+  setTimeout(()=>el.classList.remove(cls), 420);
+}
+
+function setStatus(text){
+  statusEl.textContent = text;
+}
+
+function updateStatus(){
+  const total = DATA.length;
+  const done = state.placed.size;
+  leftStatusEl.textContent = `剩下 ${total - done} 張名字卡`;
+  statusEl.textContent = `目前：${done} / ${total} 完成`;
+  if (done === total){
+    // 結束提示
+    speakChinese("太棒了！全部完成！");
+  }
+}
+
+/* init */
+preloadAudio();
+renderAll(true);
+</script>
+</body>
+</html>
